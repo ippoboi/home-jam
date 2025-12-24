@@ -1,81 +1,161 @@
-This PRD outlines "JamSync," a full-stack Next.js and Supabase application designed to bypass Spotify’s platform restrictions by allowing Free users to participate in synchronized listening sessions via a "Broadcast" architecture.[1][2]
+# JamSync: Product Requirements Document (PRD)
+
+JamSync is a full-stack Next.js and Neon-powered application designed to enable synchronized social listening sessions. It bridges the gap between Spotify Premium and Free users by providing a "Broadcast" architecture where a Premium Host can share their playback state with any guest, regardless of their Spotify subscription level.
 
 ## Product Objective
 
-The objective is to provide a "Zero-Friction" social listening experience where the **Premium Host** broadcasts their session to **Free Guests**, enabling remote playback on mobile and PC that Spotify normally restricts for non-paying users.[3][4]
+To provide a "Zero-Friction" social listening experience. A **Premium Host** broadcasts their session to **Guests** (Free or Premium), enabling remote playback on mobile and PC. For Free users, the app automatically switches to a YouTube audio stream perfectly synced to the Host's Spotify playback.
+
+---
 
 ## MVP Feature Set
 
 ### 1. Authentication & Session Management
 
-- **Host (Premium):** Sign in via Spotify OAuth 2.0 with `user-read-playback-state` and `user-modify-playback-state` scopes.[5][6]
-- **Guest (Free/Any):** "Quick Join" via room code or link; uses Supabase Auth (Magic Link or Guest) to maintain a persistent profile.
+- **Host (Premium):**
+  - Sign in via Spotify OAuth 2.0 using **Better Auth**.
+  - Required Scopes: `user-read-playback-state`, `user-modify-playback-state`, `user-read-currently-playing`, `streaming`.
+- **Guest (Free/Any):**
+  - "Quick Join" via room code or unique URL.
+  - Uses **Better Auth Anonymous Plugin** to create temporary sessions without sign-up.
+  - Guests can optionally link their Spotify account later if desired.
 
-### 2. The "Virtual" Queue
+### 2. Collaborative Virtual Queue
 
-- **Real-time Collaboration:** Guests can search the Spotify catalog (`GET /v1/search`) and push tracks to a Supabase-managed queue.[7]
-- **Host Override:** The Host has exclusive rights to reorder, delete, or "Force Play" tracks.[8]
+- **Real-time Search:** All users can search the Spotify catalog (`GET /v1/search`) and preview tracks.
+- **Shared Queue:** Guests push tracks to the shared queue stored in **Neon Postgres**.
+- **Host Controls:** Only the Host can:
+  - Reorder tracks.
+  - Skip/Pause/Play tracks.
+  - "Force Play" a track immediately.
+  - Clear the queue.
 
-### 3. Audio Synchronization (The Workaround)
+### 3. Audio Synchronization Engine
 
-- **Primary Method (Metadata Sync):** The app tracks the Host's `progress_ms`. For Guests, the app renders a real-time progress bar.[1]
-- **Secondary Method (Audio Proxy):** To solve the "Free User Playback" issue, the app implements a **YouTube Audio Fallback**:
-  - The system automatically fetches a high-quality audio stream from YouTube for the current Spotify track ID.[9][10]
-  - Free users listen to the YouTube stream, perfectly synced to the Host's Spotify timestamp via Supabase Realtime.[11]
+- **Host Playback:** The Host plays music via the Spotify Web Playback SDK or their native Spotify app.
+- **State Broadcast:** Every 2-5 seconds, the app polls the Host's playback state and broadcasts it via **Pusher**.
+- **Sync Payload:** Includes `track_id`, `is_playing`, `progress_ms`, and a server-side `timestamp`.
+- **Guest Playback (Free - The Bridge):**
+  - A backend service identifies the best YouTube match for the current Spotify track.
+  - The `react-player` component renders a hidden YouTube player that seeks to the Host's `progress_ms`.
+  - **Drift Correction:** Automatic "Catch-up" logic re-syncs the YouTube player if it drifts more than 500ms from the Host.
 
-## Technical Architecture
+---
 
-| Layer            | Technology                 | Purpose                                                            |
-| :--------------- | :------------------------- | :----------------------------------------------------------------- |
-| **Frontend**     | Next.js 15/16 (App Router) | Client interface, room UI, and state management.                   |
-| **Backend**      | Next.js API Routes         | Handling Spotify API tokens and session creation.                  |
-| **Database**     | Supabase (PostgreSQL)      | Storing room state, track queues, and user data.                   |
-| **Real-time**    | Supabase Realtime          | Broadcasting the current `track_id` and `timestamp` to all guests. |
-| **Client State** | TanStack Query             | Efficient caching of search results and track metadata.            |
+## Technical Stack
 
-## Data Schema (Supabase)
+| Layer                   | Technology                | Purpose                                                       |
+| :---------------------- | :------------------------ | :------------------------------------------------------------ |
+| **Framework**           | Next.js 15+ (App Router)  | Core application architecture.                                |
+| **Auth**                | Better Auth               | Spotify OAuth for Host; Anonymous Auth for Guests.            |
+| **Database**            | Neon Tech (PostgreSQL)    | Serverless Postgres for rooms, queue, and user data.          |
+| **ORM**                 | Prisma ORM                | Type-safe database interactions with Neon.                    |
+| **Real-time**           | Pusher                    | Low-latency broadcasting of playback state and queue updates. |
+| **Spotify Integration** | `@spotify/web-api-ts-sdk` | Official TS SDK for Spotify API interaction.                  |
+| **Audio Playback**      | `react-player`            | Handling YouTube fallback playback.                           |
+| **State Mgmt**          | TanStack Query (v5)       | Server-state caching and fetching search results.             |
+| **Styling**             | Tailwind CSS 4            | Minimal, high-performance styling.                            |
+| **Icons**               | Lucide React              | Modern icon set.                                              |
 
-### `rooms` Table
+---
 
-- `id`: UUID (Primary Key)
-- `host_id`: UUID (FK to users)
-- `current_track_id`: String (Spotify URI)
-- `is_playing`: Boolean
-- `last_sync_at`: Timestamp (Used to calculate drift)[1]
+## Environment Variables
 
-### `queue` Table
+A `.env.local` file is required with the following keys:
 
-- `id`: UUID
-- `room_id`: UUID (FK to rooms)
-- `track_data`: JSONB (Metadata: title, artist, art)
-- `added_by`: UUID
-- `votes`: Integer (For community-based ranking)[12]
+```bash
+# Database (Neon)
+DATABASE_URL=postgresql://user:pass@ep-hostname.region.aws.neon.tech/neondb?sslmode=require
 
-## Implementation Roadmap (3-Week Sprint)
+# Better Auth
+BETTER_AUTH_SECRET=your_generated_secret
+BETTER_AUTH_URL=http://localhost:3000
 
-- **Week 1: Foundation.** Set up Next.js + Supabase; implement Spotify OAuth and basic room creation logic.[13]
-- **Week 2: Sync Engine.** Build the Supabase Realtime listener to broadcast Host playback state to Guests.[14]
-- **Week 3: The "Free User" Bridge.** Integrate the YouTube API fallback to allow Free users to hear audio on mobile/PC without Spotify Premium.[10][9]
+# Spotify
+SPOTIFY_CLIENT_ID=your_spotify_client_id
+SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
 
-## Key Constraints & Risks
+# Pusher (Real-time)
+PUSHER_APP_ID=your_app_id
+PUSHER_KEY=your_key
+PUSHER_SECRET=your_secret
+NEXT_PUBLIC_PUSHER_CLUSTER=your_cluster
 
-- **Spotify API 2025 Limits:** New applications are capped at 25 "Extended Access" users until the app is reviewed and approved by Spotify.[15][16]
-- **Audio Drift:** Network latency may cause 100-500ms drift; the app must implement a "Catch-up" logic to re-sync Guests every 10 seconds.[1]
-- **YouTube ToS:** To ensure compliance, the fallback should use official YouTube Embeds or IFrame API rather than direct audio extraction.[9]
+# YouTube (Search API)
+YOUTUBE_API_KEY=your_google_cloud_youtube_api_key
 
-[1](https://github.com/hfellerhoff/listentogether)
-[2](https://community.spotify.com/t5/Spotify-for-Developers/I-want-to-create-something-which-can-use-to-sync-music-streaming/td-p/6271944)
-[3](https://community.spotify.com/t5/Spotify-for-Developers/Premium-Required-quot-When-Attempting-to-Play-Track-via-API/td-p/6263971)
-[4](https://community.latenode.com/t/do-i-need-a-paid-spotify-subscription-to-use-their-api-features/36112)
-[5](https://developer.spotify.com/documentation/web-api)
-[6](https://github.com/spotify/spotify-web-api-ts-sdk/blob/main/README.md)
-[7](https://apidog.com/blog/spotify-web-api/)
-[8](https://imusician.pro/en/resources/blog/spotify-jam-a-new-real-time-collaborative-feature-for-up-to-32-users)
-[9](https://www.reddit.com/r/SideProject/comments/111cu7w/i_made_a_website_that_converts_between_youtube/)
-[10](https://n8n.io/workflows/2853-spotify-to-youtube-playlist-synchronization/)
-[11](https://zapier.com/apps/spotify/integrations/youtube)
-[12](https://www.reddit.com/r/spotify/comments/t79025/social_extension_of_spotify_that_allows_you_to/)
-[13](https://developer.spotify.com/documentation/web-api/tutorials/getting-started)
-[14](https://api.aly.com.tr/blog/real-time-spotify-data-how)
-[15](https://developer.spotify.com/blog/2025-04-15-updating-the-criteria-for-web-api-extended-access)
-[16](https://www.reddit.com/r/truespotify/comments/1l2am4i/spotify_just_killed_indie_development_with_their/)
+# App Configuration
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+---
+
+## Data Schema (Prisma)
+
+```prisma
+model Room {
+  id             String   @id @default(uuid())
+  hostId         String
+  roomCode       String   @unique
+  currentTrackId String?
+  isPlaying      Boolean  @default(false)
+  progressMs     Int      @default(0)
+  lastSyncAt     DateTime @default(now())
+
+  queue          QueueItem[]
+}
+
+model QueueItem {
+  id        String @id @default(uuid())
+  roomId    String
+  room      Room   @relation(fields: [roomId], references: [id])
+  trackUri  String
+  trackData Json
+  addedById String
+  position  Int
+}
+```
+
+---
+
+## Proposed Libraries
+
+```bash
+# Auth & DB
+pnpm add better-auth @prisma/client
+pnpm add -D prisma
+
+# Real-time & Playback
+pnpm add pusher pusher-js react-player @spotify/web-api-ts-sdk
+
+# Core & State
+pnpm add @tanstack/react-query lucide-react clsx tailwind-merge
+```
+
+---
+
+## Implementation Roadmap
+
+### Phase 1: Foundation
+
+- [ ] Initialize Next.js 15 project.
+- [ ] Set up Neon Postgres and Prisma ORM.
+- [ ] Configure Better Auth with Spotify and Anonymous plugins.
+
+### Phase 2: Room & Queue
+
+- [ ] Implement `createRoom` and `joinRoom` logic.
+- [ ] Build search interface and `addToQueue` mutation.
+- [ ] Set up Pusher channels for real-time queue updates.
+
+### Phase 3: Sync Engine
+
+- [ ] Build Host side playback tracker (polling + broadcasting).
+- [ ] Implement Guest side listener (Pusher) and `react-player` sync.
+- [ ] Build Spotify-to-YouTube search mapping service.
+
+### Phase 4: Polish
+
+- [ ] Add Host controls (Skip, Play/Pause).
+- [ ] Implement "Catch-up" sync logic.
+- [ ] Basic Dark-mode UI with Tailwind CSS 4.
