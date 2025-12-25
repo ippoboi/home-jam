@@ -42,6 +42,7 @@ next-env.d.ts
 
 /lib/generated/prisma
 
+.pnpm-store
+.partykit
 .docs
-docs
-.docs/HOME_JAM_PRD.md
+.cursor

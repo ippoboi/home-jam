@@ -21,6 +21,7 @@ model User {
   name          String
   emailVerified Boolean   @default(false)
   image         String?
+  isAnonymous   Boolean   @default(false)
   sessions      Session[]
   accounts      Account[]
 
@@ -76,15 +77,17 @@ model Verification {
 }
 
 model Room {
-  id             String   @id @default(uuid())
-  hostId         String
-  roomCode       String   @unique
-  currentTrackId String?
-  isPlaying      Boolean  @default(false)
-  progressMs     Int      @default(0)
-  lastSyncAt     DateTime @default(now())
+  id                 String   @id @default(uuid())
+  hostId             String
+  roomCode           String   @unique
+  currentTrackId     String?
+  isPlaying          Boolean  @default(false)
+  progressMs         Int      @default(0)
+  lastSyncAt         DateTime @default(now())
+  isSyncEnabled      Boolean  @default(false)
+  lastSyncedPosition Int      @default(0)
 
-  queue          QueueItem[]
+  queue QueueItem[]
 }
 
 model QueueItem {

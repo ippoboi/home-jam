@@ -4,6 +4,7 @@ import { authClient } from "@/lib/auth-client";
 import { LogOut, Music, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import Image from "next/image";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -56,12 +57,13 @@ export default function DashboardPage() {
       <main className="max-w-4xl mx-auto">
         <div className="bg-linear-to-b from-[#1DB954]/20 to-transparent rounded-3xl p-8 mb-8 border border-[#1DB954]/10">
           <div className="flex items-center gap-6">
-            <div className="h-20 w-20 rounded-full bg-gray-800 flex items-center justify-center overflow-hidden border-2 border-[#1DB954]">
+            <div className="h-20 w-20 rounded-full bg-gray-800 flex items-center justify-center relative overflow-hidden border-2 border-[#1DB954]">
               {session.user.image ? (
-                <img
+                <Image
                   src={session.user.image}
                   alt={session.user.name}
-                  className="h-full w-full object-cover"
+                  fill
+                  className="object-cover"
                 />
               ) : (
                 <User className="h-10 w-10 text-gray-500" />
@@ -77,7 +79,10 @@ export default function DashboardPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-gray-900/50 rounded-2xl p-6 border border-gray-800 hover:border-[#1DB954]/50 transition-colors cursor-pointer group">
+          <div
+            onClick={() => router.push("/room/create")}
+            className="bg-gray-900/50 rounded-2xl p-6 border border-gray-800 hover:border-[#1DB954]/50 transition-colors cursor-pointer group"
+          >
             <h3 className="text-xl font-bold mb-2 group-hover:text-[#1DB954] transition-colors">
               Start a New Jam
             </h3>
@@ -85,7 +90,10 @@ export default function DashboardPage() {
               Create a room and invite your friends to listen along.
             </p>
           </div>
-          <div className="bg-gray-900/50 rounded-2xl p-6 border border-gray-800 hover:border-[#1DB954]/50 transition-colors cursor-pointer group">
+          <div
+            onClick={() => router.push("/join")}
+            className="bg-gray-900/50 rounded-2xl p-6 border border-gray-800 hover:border-[#1DB954]/50 transition-colors cursor-pointer group"
+          >
             <h3 className="text-xl font-bold mb-2 group-hover:text-[#1DB954] transition-colors">
               Join a Session
             </h3>
